@@ -156,6 +156,9 @@ struct JobDetailView: View {
     @AppStorage("language") private var language = ""
     @AppStorage("speakers") private var speakers = 0
     @AppStorage("quality") private var quality = Quality.best
+    @State private var startTC = ""
+
+    private var parsedTC: TimeFormat.Parsed { TimeFormat.parse(startTC) }
 
     private var readyJobs: [Job] { store.jobs.filter { $0.state == .ready } }
 
@@ -203,9 +206,11 @@ struct JobDetailView: View {
                 if job.state == .ready {
                     if readyJobs.count > 1 {
                         Button("Alle \(readyJobs.count) starten") { store.start(readyJobs, options: chosen) }
+                            .disabled(parsedTC == .invalid)
                             .help("Alle geladenen Dateien mit diesen Einstellungen transkribieren")
                     }
                     Button("Los") { store.start([job], options: chosen) }
+                        .disabled(parsedTC == .invalid)
                         .keyboardShortcut(.defaultAction)
                         .controlSize(.large)
                         .help("Diese Datei mit den gewählten Einstellungen transkribieren")
@@ -216,7 +221,11 @@ struct JobDetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private var chosen: JobOptions { JobOptions(language: language, speakers: speakers, quality: quality) }
+    private var chosen: JobOptions {
+        var o = JobOptions(language: language, speakers: speakers, quality: quality)
+        if case .value(let v) = parsedTC { o.startTimecode = v }
+        return o
+    }
 
     private var settings: some View {
         Form {
@@ -234,6 +243,17 @@ struct JobDetailView: View {
                 ForEach(Quality.allCases) { Text($0.title).tag($0) }
             }
             .help("Beste Qualität ist genauer, Schneller ist flotter.")
+            LabeledContent("Start-Timecode") {
+                VStack(alignment: .leading, spacing: 2) {
+                    TextField("", text: $startTC, prompt: Text("00:00:00"))
+                        .font(.body.monospacedDigit())
+                        .frame(width: 110)
+                    if parsedTC == .invalid {
+                        Text("Format hh:mm:ss, z. B. 10:00:00").font(.caption).foregroundStyle(.red)
+                    }
+                }
+            }
+            .help("Timecode, bei dem die Aufnahme beginnt (hh:mm:ss). Alle Zeitangaben im Transkript zählen dann ab hier. Leer lassen = ab 00:00:00.")
         }
         .pickerStyle(.menu)
         .frame(maxWidth: 420, alignment: .leading)

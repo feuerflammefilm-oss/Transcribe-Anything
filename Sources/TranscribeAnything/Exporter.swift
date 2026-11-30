@@ -49,7 +49,7 @@ enum Exporter {
     static func text(_ t: Transcript, timestamps: Bool) -> String {
         var out = ""
         for u in t.utterances {
-            if timestamps { out += "[\(TimeFormat.clock(u.start))] " }
+            if timestamps { out += "[\(t.stamp(u.start))] " }
             out += "\(t.name(for: u.speaker)):\n\(u.text)\n\n"
         }
         return out
@@ -128,7 +128,7 @@ enum Exporter {
         func esc(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
         var rows = ["Start;Ende;Sprecher;Text"]
         for u in t.utterances {
-            rows.append([TimeFormat.clock(u.start), TimeFormat.clock(u.end), esc(t.name(for: u.speaker)), esc(u.text)].joined(separator: ";"))
+            rows.append([t.stamp(u.start), t.stamp(u.end), esc(t.name(for: u.speaker)), esc(u.text)].joined(separator: ";"))
         }
         return Data([0xEF, 0xBB, 0xBF]) + Data(rows.joined(separator: "\r\n").utf8)
     }
@@ -152,7 +152,7 @@ enum Exporter {
         for u in t.utterances {
             var head = "<w:r><w:rPr><w:b/><w:color w:val=\"\(hex(u.speaker))\"/></w:rPr><w:t xml:space=\"preserve\">\(x(t.name(for: u.speaker)))</w:t></w:r>"
             if timestamps {
-                head += "<w:r><w:rPr><w:color w:val=\"888888\"/></w:rPr><w:t xml:space=\"preserve\">   \(TimeFormat.clock(u.start))</w:t></w:r>"
+                head += "<w:r><w:rPr><w:color w:val=\"888888\"/></w:rPr><w:t xml:space=\"preserve\">   \(t.stamp(u.start))</w:t></w:r>"
             }
             body += "<w:p><w:pPr><w:keepNext/><w:spacing w:before=\"200\" w:after=\"40\"/></w:pPr>\(head)</w:p>"
             body += "<w:p><w:r><w:t xml:space=\"preserve\">\(x(u.text))</w:t></w:r></w:p>"
@@ -207,7 +207,7 @@ enum Exporter {
         add("\(TimeFormat.clock(t.duration)) · \(LanguageOption.name(for: t.language))\n", font: .systemFont(ofSize: 10), color: .gray)
         for u in t.utterances {
             add(t.name(for: u.speaker), font: .boldSystemFont(ofSize: 11), color: SpeakerColors.nsColor(u.speaker), spacingBefore: 10)
-            add(timestamps ? "   \(TimeFormat.clock(u.start))\n" : "\n", font: .systemFont(ofSize: 9), color: .gray)
+            add(timestamps ? "   \(t.stamp(u.start))\n" : "\n", font: .systemFont(ofSize: 9), color: .gray)
             add(u.text + "\n", font: .systemFont(ofSize: 11), color: .black)
         }
         return s

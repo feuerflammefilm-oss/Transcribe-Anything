@@ -84,7 +84,7 @@ struct TranscriptView: View {
                 }
             }
             Divider()
-            PlayerBar(player: player, enabled: sourceExists, follow: $follow)
+            PlayerBar(player: player, transcript: t, enabled: sourceExists, follow: $follow)
         }
         .onAppear {
             if sourceExists { player.load(t.sourceURL, duration: t.duration) }
@@ -106,6 +106,7 @@ struct TranscriptView: View {
                 .font(.title2.weight(.semibold))
             HStack(spacing: 12) {
                 Label(TimeFormat.clock(t.duration), systemImage: "clock")
+                TimecodeField(value: t.startTimecode) { var copy = t; copy.startTimecode = $0; store.update(copy) }
                 Label(LanguageOption.name(for: t.language), systemImage: "globe")
                 Label("\(t.speakers.count) Sprecher", systemImage: "person.2")
                 if !sourceExists {
@@ -345,7 +346,7 @@ struct UtteranceRow: View {
                 .help("Sprecher ändern")
 
                 Button(action: onSeek) {
-                    Text(TimeFormat.clock(utterance.start))
+                    Text(transcript.stamp(utterance.start))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
@@ -383,6 +384,7 @@ struct UtteranceRow: View {
 
 struct PlayerBar: View {
     @ObservedObject var player: Player
+    let transcript: Transcript
     let enabled: Bool
     @Binding var follow: Bool
 
@@ -398,10 +400,10 @@ struct PlayerBar: View {
             Button { player.skip(5) } label: { Image(systemName: "goforward.5") }
                 .help("5 Sekunden vor")
 
-            Text(TimeFormat.clock(player.currentTime)).font(.callout.monospacedDigit())
+            Text(transcript.stamp(player.currentTime)).font(.callout.monospacedDigit())
             Slider(value: Binding(get: { player.currentTime }, set: { player.seek($0) }),
                    in: 0...max(player.duration, 1))
-            Text(TimeFormat.clock(player.duration)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+            Text(transcript.stamp(player.duration)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
 
             Menu("\(player.rate.formatted())×") {
                 ForEach([0.75, 1.0, 1.25, 1.5, 2.0] as [Float], id: \.self) { r in
@@ -419,5 +421,40 @@ struct PlayerBar: View {
         .disabled(!enabled)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+}
+
+// MARK: - Start-Timecode
+
+/// Eingabefeld für den Start-Timecode (hh:mm:ss). Übernimmt bei Enter oder beim Verlassen.
+struct TimecodeField: View {
+    let value: Double?
+    let onCommit: (Double?) -> Void
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "timer")
+            TextField("Start-TC 00:00:00", text: $text)
+                .textFieldStyle(.plain)
+                .font(.callout.monospacedDigit())
+                .frame(width: 130)
+                .focused($focused)
+                .foregroundStyle(TimeFormat.parse(text) == .invalid ? Color.red : Color.primary)
+                .onSubmit(commit)
+                .onChange(of: focused) { _, isFocused in if !isFocused { commit() } }
+        }
+        .help("Start-Timecode der Aufnahme (hh:mm:ss) – alle Zeitangaben und Exporte zählen ab hier. Leer = ab 00:00.")
+        .onAppear { text = value.map(TimeFormat.hms) ?? "" }
+        .onChange(of: value) { _, v in if !focused { text = v.map(TimeFormat.hms) ?? "" } }
+    }
+
+    private func commit() {
+        switch TimeFormat.parse(text) {
+        case .empty: onCommit(nil)
+        case .value(let v): onCommit(v); text = TimeFormat.hms(v)
+        case .invalid: text = value.map(TimeFormat.hms) ?? ""
+        }
     }
 }

@@ -28,11 +28,19 @@ struct Transcript: Codable, Identifiable, Hashable, Sendable {
     var speakerNames: [Int: String] = [:]
     var utterances: [Utterance]
     var summary: String?
+    /// Start-Timecode der Aufnahme in Sekunden (z. B. 10:00:00) – wird zu allen Zeitangaben addiert
+    var startTimecode: Double?
 
     var sourceURL: URL { URL(fileURLWithPath: sourcePath) }
 
     var speakers: [Int] {
         Array(Set(utterances.map(\.speaker))).sorted()
+    }
+
+    /// Zeitangabe für die Anzeige: mit Start-Timecode als hh:mm:ss, sonst wie bisher.
+    func stamp(_ t: Double) -> String {
+        guard let offset = startTimecode else { return TimeFormat.clock(t) }
+        return TimeFormat.hms(t + offset)
     }
 
     func name(for speaker: Int) -> String {
@@ -105,6 +113,8 @@ struct JobOptions: Sendable {
     var language: String      // "" = automatisch
     var speakers: Int         // 0 = automatisch, 1 = keine Sprechererkennung
     var quality: Quality
+    /// Start-Timecode in Sekunden (nil = ab 00:00)
+    var startTimecode: Double? = nil
 }
 
 // MARK: - Darstellung
@@ -130,6 +140,26 @@ enum TimeFormat {
         let s = max(0, Int(t.rounded(.down)))
         let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%02d:%02d", m, sec)
+    }
+
+    /// Immer hh:mm:ss, z. B. 10:02:03
+    static func hms(_ t: Double) -> String {
+        let s = max(0, Int(t.rounded(.down)))
+        return String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+    }
+
+    /// Liest "hh:mm:ss" (auch "mm:ss" oder "hh:mm:ss:ff" – Frames werden ignoriert).
+    /// Leere Eingabe = nil, ungültige Eingabe = .invalid
+    enum Parsed: Equatable { case empty, invalid, value(Double) }
+    static func parse(_ text: String) -> Parsed {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return .empty }
+        let parts = trimmed.split(separator: ":", omittingEmptySubsequences: false).map { Int($0) }
+        guard (2...4).contains(parts.count), parts.allSatisfy({ $0 != nil && $0! >= 0 }) else { return .invalid }
+        let n = parts.map { $0! }
+        let (h, m, s) = n.count == 2 ? (0, n[0], n[1]) : (n[0], n[1], n[2])
+        guard m < 60, s < 60 else { return .invalid }
+        return .value(Double(h * 3600 + m * 60 + s))
     }
 
     /// 00:00:01,000 (SRT) bzw. 00:00:01.000 (VTT)

@@ -215,9 +215,11 @@ final class Store: ObservableObject {
                 runningTasks[job.id] = nil
                 if job.cancelFlag.isCancelled { continue }
                 var t = transcript
-                t.id = job.id   // damit die Auswahl in der Seitenleiste erhalten bleibt
+                t.id = job.id
+                t.startTimecode = job.options.startTimecode   // damit die Auswahl in der Seitenleiste erhalten bleibt
                 if let oldID = job.replaces, let old = self.transcript(oldID) {
                     t.title = old.title   // selbst vergebenen Titel behalten
+                    if job.options.startTimecode == nil { t.startTimecode = old.startTimecode }
                     delete(oldID)
                 }
                 jobs.removeAll { $0.id == job.id }
