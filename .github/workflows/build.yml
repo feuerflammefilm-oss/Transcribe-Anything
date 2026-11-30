@@ -2,6 +2,7 @@ name: App bauen
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,23 +21,20 @@ jobs:
           xcodebuild -version
           sw_vers
 
-      - name: Apps bauen
+      - name: App bauen
         run: VERSION="0.1.${{ github.run_number }}" scripts/build_app.sh
 
       - name: Als Download speichern
         uses: actions/upload-artifact@v4
         with:
-          name: FuFF-Apps
-          path: build/*.zip
+          name: FuFF-Transcribe
+          path: build/FuFF-Transcribe.zip
 
-      # Nur der Stand auf main wird als "Neueste Version" veröffentlicht.
-      # Andere Branches werden nur gebaut (zum Prüfen) und als Download gespeichert.
       - name: Release "Neueste Version" aktualisieren
-        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest build/FuFF-Transcribe.zip build/FuFF-Schnittliste.zip \
-            --title "FuFF Transcribe & Schnittliste – neueste Version (Build ${{ github.run_number }})" \
+          gh release create latest build/FuFF-Transcribe.zip \
+            --title "FuFF Transcribe – neueste Version (Build ${{ github.run_number }})" \
             --notes "Automatisch gebaut aus dem aktuellen Stand. ZIP laden, entpacken, App in den Programme-Ordner ziehen."
