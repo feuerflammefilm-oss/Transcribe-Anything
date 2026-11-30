@@ -16,6 +16,11 @@ let package = Package(
             ],
             path: "Sources/TranscribeAnything",
             swiftSettings: [.swiftLanguageMode(.v5)]
-        )
+        ),
+        .executableTarget(
+            name: "Schnittliste",
+            path: "Sources/Schnittliste",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )
